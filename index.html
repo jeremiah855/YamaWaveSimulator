@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OSRS Yama Wave Visualizer</title>
+<style>
+:root {
+  --cell: 36px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, sans-serif;
+  background: #0f172a;
+  color: #f1f5f9;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 20px;
+  min-height: 100vh;
+}
+
+.container {
+  max-width: 1000px;
+  width: 100%;
+}
+
+.header {
+  text-align: center;
+  margin-bottom: 20px;
+}
+
+h1 {
+  margin: 0 0 10px 0;
+  font-size: 28px;
+  background: linear-gradient(135deg, #6d28d9 0%, #ec4899 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.controls {
+  background: #1e293b;
+  border-radius: 16px;
+  padding: 20px;
+  margin-bottom: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.control-row {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.control-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.tick-display {
+  font-size: 24px;
+  font-weight: 700;
+  color: #a78bfa;
+  min-width: 120px;
+}
+
+button {
+  background: #6d28d9;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  padding: 10px 20px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+button:hover {
+  background: #7c3aed;
+  transform: translateY(-1px);
+}
+
+button:active {
+  transform: translateY(0);
+}
+
+button.running {
+  background: #dc2626;
+}
+
+button.running:hover {
+  background: #ef4444;
+}
+
+input[type="range"] {
+  width: 200px;
+  height: 6px;
+  border-radius: 3px;
+  background: #334155;
+  outline: none;
+  -webkit-appearance: none;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #a78bfa;
+  cursor: pointer;
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #a78bfa;
+  cursor: pointer;
+  border: none;
+}
+
+input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  cursor: pointer;
+}
+
+input[type="color"] {
+  width: 60px;
+  height: 40px;
+  border: 2px solid #334155;
+  border-radius: 8px;
+  cursor: pointer;
+  background: transparent;
+}
+
+label {
+  font-size: 14px;
+  font-weight: 500;
+  color: #cbd5e1;
+}
+
+.speed-value {
+  min-width: 60px;
+  color: #a78bfa;
+  font-weight: 600;
+}
+
+.grid-container {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+
+.y-axis {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding-top: 18px;
+}
+
+.y-label {
+  height: var(--cell);
+  width: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  color: #94a3b8;
+  font-weight: 600;
+}
+
+.grid-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.x-axis {
+  display: grid;
+  grid-template-columns: repeat(25, var(--cell));
+  gap: 0;
+}
+
+.x-label {
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  color: #94a3b8;
+  font-weight: 600;
+}
+
+#grid {
+  display: grid;
+  grid-template-columns: repeat(25, var(--cell));
+  grid-template-rows: repeat(20, var(--cell));
+  gap: 0;
+  background: #1e293b;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 2px solid #334155;
+}
+
+.cell {
+  border: 1px solid #334155;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: #0f172a;
+  transition: background-color 0.15s ease;
+  position: relative;
+}
+
+.cell.wave {
+  background: #000000;
+  box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.8);
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <h1>🌊 OSRS Yama Wave Visualizer</h1>
+  </div>
+
+  <div class="controls">
+    <div class="control-row">
+      <div class="tick-display">Tick: <span id="tickDisplay">0</span></div>
+      <button id="startBtn">Start</button>
+      <button id="resetBtn">Reset</button>
+    </div>
+    
+    <div class="control-row">
+      <div class="control-group">
+        <label for="speedSlider">Speed:</label>
+        <input type="range" id="speedSlider" min="1" max="30" value="10">
+        <span class="speed-value" id="speedValue">10 t/s</span>
+      </div>
+      
+      <div class="control-group">
+        <input type="checkbox" id="showSafe">
+        <label for="showSafe">Show Safe Time</label>
+      </div>
+      
+      <div class="control-group">
+        <input type="checkbox" id="soundEnabled" checked>
+        <label for="soundEnabled">🔊 Sound</label>
+      </div>
+    </div>
+    
+    <div class="control-row">
+      <div class="control-group">
+        <label for="color1">Color 1 (Tick 1):</label>
+        <input type="color" id="color1" value="#ff0000">
+      </div>
+      
+      <div class="control-group">
+        <label for="color2">Color 2 (Tick 15):</label>
+        <input type="color" id="color2" value="#00ff00">
+      </div>
+      
+      <div class="control-group">
+        <label for="color3">Color 3 (Tick 50):</label>
+        <input type="color" id="color3" value="#00ffff">
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-container">
+    <div class="y-axis" id="yAxis"></div>
+    <div class="grid-wrapper">
+      <div id="grid"></div>
+      <div class="x-axis" id="xAxis"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const W = 25;
+const H = 20;
+const BASES = [17, 31, 38];
+const PER = 70;
+
+let tick = 0;
+let running = false;
+let intervalId = null;
+let lastDangerTick = {};
+
+// Audio setup
+let audioContext = null;
+let lastSliderValue = 10;
+
+function initAudio() {
+  if (!audioContext) {
+    audioContext = new (window.AudioContext || window.webkitAudioContext)();
+  }
+}
+
+function playClickSound() {
+  if (!document.getElementById('soundEnabled').checked) return;
+  if (!audioContext) initAudio();
+  
+  const clickOsc = audioContext.createOscillator();
+  const clickGain = audioContext.createGain();
+  
+  clickOsc.type = 'square';
+  clickOsc.frequency.value = 800;
+  clickGain.gain.value = 0.1;
+  
+  clickOsc.connect(clickGain);
+  clickGain.connect(audioContext.destination);
+  
+  clickOsc.start(audioContext.currentTime);
+  clickGain.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.03);
+  clickOsc.stop(audioContext.currentTime + 0.03);
+}
+
+function playTickClick() {
+  if (!document.getElementById('soundEnabled').checked) return;
+  if (!audioContext) initAudio();
+  
+  // Calculate danger ratio for pitch variation
+  let totalDanger = 0;
+  let dangerousCount = 0;
+  
+  for (let r = 0; r < H; r++) {
+    for (let c = 0; c < W; c++) {
+      const dangerous = isDanger(r, c, tick);
+      if (dangerous) dangerousCount++;
+      
+      const key = `${r}-${c}`;
+      const ticksSafe = tick - lastDangerTick[key];
+      if (ticksSafe < 20) {
+        totalDanger += (20 - ticksSafe);
+      }
+    }
+  }
+  
+  const maxDanger = W * H * 20;
+  const dangerRatio = totalDanger / maxDanger;
+  
+  // Base frequency is 600Hz, varies by 7% (600 to 642Hz)
+  const baseFreq = 600;
+  const frequency = baseFreq * (1 + (dangerRatio * 0.07));
+  
+  // Create mechanical click sound
+  const clickOsc = audioContext.createOscillator();
+  const clickGain = audioContext.createGain();
+  
+  clickOsc.type = 'square';
+  clickOsc.frequency.value = frequency;
+  clickGain.gain.value = 0.08;
+  
+  clickOsc.connect(clickGain);
+  clickGain.connect(audioContext.destination);
+  
+  clickOsc.start(audioContext.currentTime);
+  clickGain.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.02);
+  clickOsc.stop(audioContext.currentTime + 0.02);
+}
+
+function updateAmbientSound() {
+  if (!document.getElementById('soundEnabled').checked) {
+    if (ambientGain) ambientGain.gain.value = 0;
+    return;
+  }
+  
+  if (!audioContext) initAudio();
+  if (!running) {
+    if (ambientGain) ambientGain.gain.value = 0;
+    return;
+  }
+  
+  // Calculate average danger level across all tiles
+  let totalDanger = 0;
+  let dangerousCount = 0;
+  
+  for (let r = 0; r < H; r++) {
+    for (let c = 0; c < W; c++) {
+      const dangerous = isDanger(r, c, tick);
+      if (dangerous) {
+        dangerousCount++;
+      }
+      
+      const key = `${r}-${c}`;
+      const ticksSafe = tick - lastDangerTick[key];
+      
+      // Weight recent danger more heavily
+      if (ticksSafe < 20) {
+        totalDanger += (20 - ticksSafe);
+      }
+    }
+  }
+  
+  // Map danger to frequency (120-150 Hz) and volume
+  const maxDanger = W * H * 20;
+  const dangerRatio = totalDanger / maxDanger;
+  const frequency = 120 + (dangerRatio * 30);
+  const volume = Math.min(0.15, 0.05 + (dangerousCount / (W * H)) * 0.3);
+  
+  if (ambientOscillator && ambientGain) {
+    ambientOscillator.frequency.linearRampToValueAtTime(
+      frequency,
+      audioContext.currentTime + 0.1
+    );
+    ambientGain.gain.linearRampToValueAtTime(
+      volume,
+      audioContext.currentTime + 0.1
+    );
+  }
+}
+
+// Wave calculation functions
+function brR(c) {
+  return c + 6;
+}
+
+function brL(c) {
+  return -c + 34;
+}
+
+function waveRows(c, t) {
+  const out = [];
+  
+  // Calculate k range dynamically based on current tick to ensure waves continue forever
+  for (const p0 of BASES) {
+    const centerK = Math.floor((t - p0) / PER);
+    
+    // Check a range of cycles around the current one
+    for (let k = centerK - 2; k <= centerK + 2; k++) {
+      const p = p0 + PER * k;
+      const dt = t - p;
+      const s = 2 * dt;
+      out.push(
+        brR(c) - s,
+        brR(c - 1) - s,
+        brL(c) - s,
+        brL(c + 1) - s
+      );
+    }
+  }
+  
+  return out.map(v => v + 2);
+}
+
+function isDanger(r, c, t) {
+  const col = c + 1;
+  const row = H - r;
+  const rows = waveRows(col, t);
+  
+  for (let i = 0; i < rows.length; i++) {
+    if (rows[i] === row) return true;
+  }
+  return false;
+}
+
+function hexToRgb(hex) {
+  const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+  return result ? {
+    r: parseInt(result[1], 16),
+    g: parseInt(result[2], 16),
+    b: parseInt(result[3], 16)
+  } : null;
+}
+
+function interpolateColor(color1, color2, factor) {
+  const c1 = hexToRgb(color1);
+  const c2 = hexToRgb(color2);
+  
+  const r = Math.round(c1.r + (c2.r - c1.r) * factor);
+  const g = Math.round(c1.g + (c2.g - c1.g) * factor);
+  const b = Math.round(c1.b + (c2.b - c1.b) * factor);
+  
+  return `rgb(${r}, ${g}, ${b})`;
+}
+
+function getHeatColor(ticksSafe) {
+  if (ticksSafe === 0) return '#000000'; // Wave - black
+  if (ticksSafe > 50) ticksSafe = 50; // Cap at 50
+  
+  const color1 = document.getElementById('color1').value;
+  const color2 = document.getElementById('color2').value;
+  const color3 = document.getElementById('color3').value;
+  
+  if (ticksSafe <= 15) {
+    // Interpolate from color1 to color2 over ticks 1-15
+    const factor = (ticksSafe - 1) / 14;
+    return interpolateColor(color1, color2, factor);
+  } else {
+    // Interpolate from color2 to color3 over ticks 15-50
+    const factor = (ticksSafe - 15) / 35;
+    return interpolateColor(color2, color3, factor);
+  }
+}
+
+// Build grid
+function buildGrid() {
+  const grid = document.getElementById('grid');
+  const xAxis = document.getElementById('xAxis');
+  const yAxis = document.getElementById('yAxis');
+  
+  grid.innerHTML = '';
+  xAxis.innerHTML = '';
+  yAxis.innerHTML = '';
+  
+  // Create cells
+  for (let r = 0; r < H; r++) {
+    for (let c = 0; c < W; c++) {
+      const cell = document.createElement('div');
+      cell.className = 'cell';
+      cell.id = `cell-${r}-${c}`;
+      grid.appendChild(cell);
+      
+      // Initialize last danger tick
+      const key = `${r}-${c}`;
+      lastDangerTick[key] = -999;
+    }
+  }
+  
+  // X-axis labels (A-Y)
+  for (let c = 0; c < W; c++) {
+    const label = document.createElement('div');
+    label.className = 'x-label';
+    label.textContent = String.fromCharCode(65 + c);
+    xAxis.appendChild(label);
+  }
+  
+  // Y-axis labels (20-1)
+  for (let r = H; r >= 1; r--) {
+    const label = document.createElement('div');
+    label.className = 'y-label';
+    label.textContent = r;
+    yAxis.appendChild(label);
+  }
+}
+
+// Update visualization
+function updateGrid() {
+  const showSafe = document.getElementById('showSafe').checked;
+  
+  for (let r = 0; r < H; r++) {
+    for (let c = 0; c < W; c++) {
+      const cell = document.getElementById(`cell-${r}-${c}`);
+      const key = `${r}-${c}`;
+      const dangerous = isDanger(r, c, tick);
+      
+      if (dangerous) {
+        lastDangerTick[key] = tick;
+      }
+      
+      const ticksSafe = tick - lastDangerTick[key];
+      
+      if (showSafe) {
+        // Don't show 0 on waves
+        if (ticksSafe === 0) {
+          cell.textContent = '';
+        } else {
+          cell.textContent = Math.min(ticksSafe, 50);
+        }
+        cell.style.backgroundColor = getHeatColor(ticksSafe);
+        cell.classList.remove('wave');
+      } else {
+        cell.textContent = '';
+        cell.style.backgroundColor = '';
+        cell.classList.toggle('wave', dangerous);
+      }
+    }
+  }
+  
+  document.getElementById('tickDisplay').textContent = tick;
+  
+  // Play tick click when running
+  if (running) {
+    playTickClick();
+  }
+}
+
+// Control functions
+function start() {
+  running = !running;
+  const btn = document.getElementById('startBtn');
+  
+  if (running) {
+    btn.textContent = 'Stop';
+    btn.classList.add('running');
+    runSimulation();
+  } else {
+    btn.textContent = 'Start';
+    btn.classList.remove('running');
+    if (intervalId) {
+      clearInterval(intervalId);
+      intervalId = null;
+    }
+  }
+}
+
+function reset() {
+  running = false;
+  tick = 0;
+  if (intervalId) {
+    clearInterval(intervalId);
+    intervalId = null;
+  }
+  
+  const btn = document.getElementById('startBtn');
+  btn.textContent = 'Start';
+  btn.classList.remove('running');
+  
+  // Reset last danger ticks
+  for (let key in lastDangerTick) {
+    lastDangerTick[key] = -999;
+  }
+  
+  updateGrid();
+}
+
+function runSimulation() {
+  if (intervalId) {
+    clearInterval(intervalId);
+  }
+  
+  const speed = parseInt(document.getElementById('speedSlider').value);
+  const delay = 1000 / speed;
+  
+  intervalId = setInterval(() => {
+    if (running) {
+      tick++;
+      updateGrid();
+    }
+  }, delay);
+}
+
+function updateSpeed() {
+  const speed = parseInt(document.getElementById('speedSlider').value);
+  document.getElementById('speedValue').textContent = `${speed} t/s`;
+  
+  // Play click sound if value changed
+  if (speed !== lastSliderValue) {
+    playClickSound();
+    lastSliderValue = speed;
+  }
+  
+  if (running) {
+    runSimulation();
+  }
+}
+
+// Event listeners
+document.getElementById('startBtn').addEventListener('click', start);
+document.getElementById('resetBtn').addEventListener('click', reset);
+document.getElementById('speedSlider').addEventListener('input', updateSpeed);
+document.getElementById('showSafe').addEventListener('change', updateGrid);
+document.getElementById('color1').addEventListener('input', updateGrid);
+document.getElementById('color2').addEventListener('input', updateGrid);
+document.getElementById('color3').addEventListener('input', updateGrid);
+document.getElementById('soundEnabled').addEventListener('change', () => {
+  // Sound toggle - tick clicks will respect this setting automatically
+});
+
+// Initialize
+buildGrid();
+updateGrid();
+</script>
+</body>
+</html>
